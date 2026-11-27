@@ -6,10 +6,11 @@ yt-dlp>=2024.8.6
 pydub>=0.25.1
 ffmpeg-python>=0.2.0
 
-# --- Transcription (local Whisper) ---
+# --- Transcription (Sarvam API + local Whisper) ---
 openai-whisper>=20240930
 torch>=2.2.0
 numpy>=1.26.0
+requests>=2.31.0
 
 # --- Hindi -> English translation ---
 # Whisper can translate directly (task="translate"), but for text-level
