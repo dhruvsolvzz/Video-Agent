@@ -19,7 +19,7 @@ def download_youtube_audio(url: str) -> str:
     """
     ydl_opts: _YtDlpOptions = {
         'format': 'bestaudio/best',
-        'outtmpl': f'{DOWNLOAD_DIR}/%(title)s.%(ext)s',
+        'outtmpl': os.path.join(DOWNLOAD_DIR, '%(title)s.%(ext)s'),
         'postprocessors': [{
             'key': 'FFmpegExtractAudio',
             'preferredcodec': 'wav',
@@ -46,30 +46,42 @@ def convert_audio_to_wav(input_file: str, output_file: str) -> str:
     return output_file
 
 
-def chunk_audio(audio_file: str, chunk_minutes: int = 10) -> list[AudioSegment]:
+def chunk_audio(audio_file: str, chunk_minutes: int = 10) -> list[str]:
     """
-    Split a WAV file into chunks and save each chunk beside the source file.
+    Split a WAV file into chunks, save them beside the source, and return paths.
     """
     if chunk_minutes <= 0:
         raise ValueError("chunk_minutes must be greater than zero")
 
     audio = AudioSegment.from_wav(audio_file)
     chunk_size = chunk_minutes * 60 * 1000
-    chunks = [audio[i:i + chunk_size] for i in range(0, len(audio), chunk_size)]
+    chunks = []
     chunk_path = f"{audio_file}_chunk"
-    for i, chunk in enumerate(chunks):
-        chunk.export(f"{chunk_path}_{i}.wav", format="wav")
+    for i, start in enumerate(range(0, len(audio), chunk_size)):
+        output_path = f"{chunk_path}_{i}.wav"
+        audio[start:start + chunk_size].export(output_path, format="wav")
+        chunks.append(output_path)
     return chunks
 
 
-def process_youtube_audio(url: str) -> list:
+def process_input(source: str) -> list[str]:
     """
-    Download, normalize, and chunk audio from a YouTube URL.
+    Download or convert an input file, then return paths to its audio chunks.
     """
-    if url.startswith("http") or url.startswith("https"):
-        audio_file = download_youtube_audio(url)
+    if source.startswith(("http://", "https://")):
+        audio_file = download_youtube_audio(source)
     else:
-      audio_file = convert_audio_to_wav(url, url)  # Assume it's a local file path
+        if not os.path.isfile(source):
+            raise FileNotFoundError(f"Audio input does not exist: {source}")
+        audio_file = convert_audio_to_wav(source, source)
 
     print("Chunking audio...")
-    return chunk_audio(audio_file, 10)
+    chunks = chunk_audio(audio_file, 10)
+    if not chunks:
+        raise ValueError("Audio input contains no audio to transcribe")
+    return chunks
+
+
+def process_youtube_audio(url: str) -> list[str]:
+    """Backward-compatible name for processing a URL or local audio file."""
+    return process_input(url)

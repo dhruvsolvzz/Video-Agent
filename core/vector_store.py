@@ -15,6 +15,9 @@ def get_embeddings():
     )
 
 def build_vector_store(transcript : str)->Chroma:
+    if not transcript.strip():
+        raise ValueError("Cannot build a vector store from an empty transcript")
+
     print("Building vector Store")
 
     splitter = RecursiveCharacterTextSplitter(
@@ -29,6 +32,15 @@ def build_vector_store(transcript : str)->Chroma:
     ]
 
     embeddings = get_embeddings()
+    existing_store = Chroma(
+        collection_name=COLLECTION_NAME,
+        embedding_function=embeddings,
+        persist_directory=CHROMA_DIR,
+    )
+    existing_ids = existing_store.get()["ids"]
+    if existing_ids:
+        existing_store.delete(ids=existing_ids)
+
     vector_store = Chroma.from_documents(
         documents= docs,
         embedding=embeddings,
